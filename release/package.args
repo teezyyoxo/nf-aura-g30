@@ -6,7 +6,7 @@
 # nbt-runner (runner); the native form's lines are in native.args.
 # Capabilities and limits: NBTFoundry/manager, docs/app-bridge.md.
 --app
-aura
+tg-aura
 --compat
 nbt_6.5_armv7
 --bridge
@@ -44,10 +44,10 @@ Fireplace and Waterfall play their sound by default; while it is heard, the car'
 Fireplace visuals adapted from Kaminfeuer by Larvis (CC BY-SA 4.0).
 --text=
 --text
-Source, licences and notices: https://github.com/avitek-software/nf-aura
+Source, licences and notices: https://github.com/teezyyoxo/nf-aura-g30
 
 # The app's own artwork and name in NBT Manager's grid and on the phone.
 --icon
 release/icon.png
 --name
-Aura
+Aura Dev

@@ -490,9 +490,9 @@ class PackageTest(unittest.TestCase):
                             f"PACKAGE_INPUT={binary}", f"APP_KEY={key}", f"NBT_MGR_DIR={MGR_DIR}",
                             f"NBT_SDK_DIR={SDK_DIR}", "APP_VERSION=0.1.0", "APP_SEQ=1000"],
                            check=True, capture_output=True)
-            out = subprocess.run([str(verify), str(tmp / "aura-0.1.0.nbt"), str(public), "aura",
+            out = subprocess.run([str(verify), str(tmp / "aura-0.1.0.nbt"), str(public), "tg-aura",
                                   "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
-            self.assertIn("app=aura\n", out)
+            self.assertIn("app=tg-aura\n", out)
             if FORM == "native":
                 self.assertIn("bridge=1.5\n", out)
                 self.assertIn("bridge-uses=show,controller\n", out)

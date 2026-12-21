@@ -19,14 +19,14 @@
 #   format, clean
 SHELL := /bin/bash
 
-# The application's id, as in release/package.args.
+# Build artifact stem. The separate installation ID lives in release/package.args.
 APP := aura
 
 BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
 
-APP_VERSION ?= 0.0.1
-APP_SEQ ?= 1
+APP_VERSION ?= $(strip $(shell cat VERSION))
+APP_SEQ ?= 1000
 APP_KEY ?=
 # Sibling NBTFoundry checkouts; override as needed. The SDK is built into
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.
