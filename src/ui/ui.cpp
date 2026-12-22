@@ -134,7 +134,9 @@ bool Ui::build_list(int width, int height) {
                         font_body(), theme.dim);
   if (!heading || !hint) return false;
   lv_obj_align(heading, LV_ALIGN_TOP_LEFT, kEdgeMargin, kSpace8);
-  lv_obj_align(hint, LV_ALIGN_BOTTOM_LEFT, kEdgeMargin, -kSpace8);
+  lv_obj_set_width(hint, width - 2 * kEdgeMargin);
+  lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
+  lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -kSpace8);
   for (int i = 0; i < kSceneCount; ++i) {
     lv_obj_t* title = text(list, scene_info(i).name, font_body(), theme.dim);
     lv_obj_t* note = text(list, "", font_body(), theme.dim);

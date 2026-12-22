@@ -3,6 +3,10 @@
 
 This fork tracks its own [VERSION](VERSION). The development packages use [`tg-aura`](release/package.args) to keep catalog installations separate.
 
+## 0.1.2 · December 22, 2026
+
+- Center scene navigation hints and the inline colour instruction.
+
 ## 0.1.0 · Unreleased
 
 Development started December 21, 2026. Hardware validation is pending.

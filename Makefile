@@ -26,7 +26,7 @@ BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
 
 APP_VERSION ?= $(strip $(shell cat VERSION))
-APP_SEQ ?= 1000
+APP_SEQ ?= 1002
 APP_KEY ?=
 # Sibling NBTFoundry checkouts; override as needed. The SDK is built into
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.

@@ -109,7 +109,7 @@ bool ColourStrip::init(int width, int height, const Theme& theme) {
   if (!hint) return false;
   /* One width for every instruction keeps the strip still as they change. */
   lv_obj_set_width(hint, kHintWidth);
-  lv_obj_set_style_pad_right(hint, kSpace2, 0);
+  lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
   hint_ = hint;
   lv_obj_set_hidden(strip, true);
   return true;
