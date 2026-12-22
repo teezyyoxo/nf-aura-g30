@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="#pick-a-scene">Pick a scene</a> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#build">Build</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
@@ -24,13 +25,6 @@
 
 ## Pick a scene
 
-<p align="center">
-  <img src="docs/screenshots/spectrum.jpg" alt="Spectrum" width="32%" />
-  <img src="docs/screenshots/fireplace.jpg" alt="Fireplace" width="32%" />
-  <img src="docs/screenshots/waterfall.jpg" alt="Waterfall" width="32%" />
-  <br /><sub>Original scene previews</sub>
-</p>
-
 | Scene | Picture | Audio |
 | --- | --- | --- |
 | **Spectrum** | Animated bars with reflections and a color you can save | Generated motion, no microphone input |
@@ -38,6 +32,20 @@
 | **Waterfall** | A stream falling over red rock | Running water, on by default |
 
 Turn the controller to browse and push to open a scene. Turn or push again to reveal its controls. **BACK** returns to the gallery. Hold **BACK** to quit.
+
+## Screenshots
+
+These 0.1.2 desktop captures show the gallery and the Spectrum controls. Turn to choose a scene and press to open it. In Spectrum, select **Colour** to bring up the strip below the bars.
+
+**Scene gallery**
+
+![Waterfall, Spectrum and Fireplace with centered navigation hints](docs/screens/aura-gallery.png)
+
+**Spectrum · color selection**
+
+![Spectrum bars above the manual color selector and its centered instructions](docs/screens/aura-colors.png)
+
+Original scene previews · [Spectrum](docs/screenshots/spectrum.jpg) · [Fireplace](docs/screenshots/fireplace.jpg) · [Waterfall](docs/screenshots/waterfall.jpg)
 
 ## Sound and screen focus
 

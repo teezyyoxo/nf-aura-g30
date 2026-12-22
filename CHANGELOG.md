@@ -5,7 +5,14 @@ This fork tracks its own [VERSION](VERSION). The development packages use [`tg-a
 
 ## 0.1.2 · December 22, 2026
 
-- Center scene navigation hints and the inline colour instruction.
+- Centered the scene selection controls below the gallery.
+- Centered the edit and close instructions in the [Spectrum color selector](docs/screens/aura-colors.png).
+
+![Waterfall, Spectrum and Fireplace with centered navigation hints](docs/screens/aura-gallery.png)
+
+[View all screenshots](README.md#screenshots) · Developer preview 0.1.2 · Sequence 1002
+
+Desktop simulation. In-car testing is pending.
 
 ## 0.1.0 · Unreleased
 
