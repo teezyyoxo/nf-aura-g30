@@ -2,10 +2,11 @@
 /* Aura: calm animated scenes for the head unit's screen, on the NBT App SDK.
  * A welcome, a gallery of scenes, then the scene. Spectrum draws
  * bars; Fireplace a fire and Waterfall falling water, each with its optional
- * sound. The scene draws with OpenGL
- * ES 2; the panels over it are LVGL widgets (ui/) that gl/display_gl.cpp
- * blends on top. Turn chooses, push opens; in a scene, turn chooses between
- * the back arrow, the scene's action and (in Spectrum) its colours. BACK
+ * sound. The scene draws with OpenGL ES 2 (on the original NBT, whose GPU
+ * compiles no shader, the CPU paints the same picture: look/canvas.hpp); the
+ * panels over it are LVGL widgets (ui/) that gl/display_gl.cpp blends on
+ * top. Turn chooses, push opens; in a scene, turn chooses between the back
+ * arrow, the scene's action and (in Spectrum) its colours. BACK
  * goes back and a long BACK hold quits. */
 #include <math.h>
 #include <stdio.h>
@@ -31,6 +32,8 @@
 #include "gl/card_gl.hpp"
 #include "gl/display_gl.hpp"
 #include "gl/film_load.hpp"
+#include "look/card_picture.hpp"
+#include "look/cpu_frame.hpp"
 #include "platform/colour_preference.hpp"
 #include "platform/frame_timing.hpp"
 #include "platform/scene_input.hpp"
@@ -44,6 +47,15 @@
 #include "scenes/waterfall/water.hpp"
 #include "scenes/waterfall/water_gl.hpp"
 #include "ui/ui.hpp"
+
+/* The SDK says whether this build may meet a window without OpenGL: the
+ * original NBT's and the desktop's may, NBT Evo's may not and carries none of
+ * it. An SDK that does not say knows no such window. */
+#if defined(NBT_VIDEO_CPU_FRAMES) && NBT_VIDEO_CPU_FRAMES
+#define AURA_CPU_FRAMES 1
+#else
+#define AURA_CPU_FRAMES 0
+#endif
 
 namespace {
 
@@ -193,6 +205,7 @@ struct Stage {
   aura::FireGl* fireplace;
   aura::WaterGl* waterfall;
   aura::DisplayGl* display;
+  aura::CpuFrame* cpu; /* what the CPU paints on; NULL where OpenGL draws */
   int width, height;
   uint32_t background, accent;
 };
@@ -213,42 +226,82 @@ struct Picture {
   const aura::FilmPreview* water_preview;
 };
 
+/* A card's rectangle in clip coordinates, (x0, y0) its lower left. */
+struct ClipBox {
+  float x0, y0, x1, y1;
+};
+
+ClipBox clip_box(const Stage& stage, const aura::CardPlace& card) {
+  const float w = static_cast<float>(stage.width), h = static_cast<float>(stage.height);
+  const ClipBox box = {
+      (card.x - card.w * 0.5f) / w * 2.0f - 1.0f, 1.0f - (card.y + card.h * 0.5f) / h * 2.0f,
+      (card.x + card.w * 0.5f) / w * 2.0f - 1.0f, 1.0f - (card.y - card.h * 0.5f) / h * 2.0f};
+  return box;
+}
+
+/* Spectrum in small: three bars in the card's middle; not on a card fading
+ * at the edge. */
+bool has_bars(const aura::CardSlot& slot) {
+  return slot.card == aura::kSceneSpectrum && slot.place.opacity > 0.9f;
+}
+
+aura::BarLayout card_bars(const ClipBox& box) {
+  const float cx = (box.x0 + box.x1) * 0.5f, bw = (box.x1 - box.x0) * 0.3f, bh = box.y1 - box.y0;
+  return aura::box_layout(aura::kPreviewBars, cx - bw, box.y0 + bh * 0.26f, cx + bw,
+                          box.y1 - bh * 0.14f);
+}
+
 /* One place of the gallery: its card's ground or picture, then its frame. */
 void draw_card(const Stage& stage, const Picture& picture, const aura::CardSlot& slot) {
   const aura::CardPlace& card = slot.place;
   const int scene = slot.card;
   if (!(card.opacity > 0.0f)) return;
-  const float w = static_cast<float>(stage.width), h = static_cast<float>(stage.height);
-  const float x0 = (card.x - card.w * 0.5f) / w * 2.0f - 1.0f;
-  const float x1 = (card.x + card.w * 0.5f) / w * 2.0f - 1.0f;
-  const float y0 = 1.0f - (card.y + card.h * 0.5f) / h * 2.0f;
-  const float y1 = 1.0f - (card.y - card.h * 0.5f) / h * 2.0f;
+  const ClipBox box = clip_box(stage, card);
   const float radius = aura::card_radius(card.h);
   /* A film that is not up yet, or was withdrawn, leaves the card's ground. */
   if (scene == aura::kSceneFireplace && stage.fireplace->film().ready()) {
-    stage.fireplace->draw_preview(picture.fire_preview->fire(), x0, y0, x1, y1, radius,
-                                  card.opacity);
+    stage.fireplace->draw_preview(picture.fire_preview->fire(), box.x0, box.y0, box.x1, box.y1,
+                                  radius, card.opacity);
   } else if (scene == aura::kSceneWaterfall && stage.waterfall->film().ready()) {
-    stage.waterfall->draw_preview(picture.water_preview->frame(), x0, y0, x1, y1, radius,
-                                  card.opacity);
+    stage.waterfall->draw_preview(picture.water_preview->frame(), box.x0, box.y0, box.x1, box.y1,
+                                  radius, card.opacity);
   } else {
     stage.cards->ground(card, aura::kCardGround);
-    /* Three bars in the card's middle; not on a card fading at the edge. */
-    if (scene == aura::kSceneSpectrum && card.opacity > 0.9f) {
-      const float cx = (x0 + x1) * 0.5f, bw = (x1 - x0) * 0.3f, bh = y1 - y0;
-      const aura::BarLayout row =
-          aura::box_layout(aura::kPreviewBars, cx - bw, y0 + bh * 0.26f, cx + bw, y1 - bh * 0.14f);
+    if (has_bars(slot)) {
       stage.spectrum->draw_row(picture.spectrum_preview->heights(),
-                               picture.spectrum_preview->peaks(), row,
+                               picture.spectrum_preview->peaks(), card_bars(box),
                                picture.quality == aura::Quality::kFull, picture.spectrum_colour);
     }
   }
   stage.cards->frame(card, stage.accent);
 }
 
+#if AURA_CPU_FRAMES
+/* The same on the CPU's canvas. */
+void paint_card(const Stage& stage, const Picture& picture, const aura::CardSlot& slot) {
+  const aura::Canvas& canvas = stage.cpu->canvas();
+  if (slot.card == aura::kSceneFireplace && stage.fireplace->painted()) {
+    stage.fireplace->paint_card(canvas, slot.place, picture.fire_preview->fire());
+  } else if (slot.card == aura::kSceneWaterfall && stage.waterfall->painted()) {
+    stage.waterfall->paint_card(canvas, slot.place, picture.water_preview->frame());
+  } else {
+    aura::card_ground(canvas, slot.place, aura::kCardGround);
+  }
+  if (has_bars(slot)) {
+    stage.spectrum->paint_row(canvas, picture.spectrum_preview->heights(),
+                              picture.spectrum_preview->peaks(),
+                              card_bars(clip_box(stage, slot.place)),
+                              picture.quality == aura::Quality::kFull, picture.spectrum_colour);
+  }
+  aura::card_frame(canvas, slot.place, stage.accent);
+}
+#endif
+
+typedef void (*CardPainter)(const Stage&, const Picture&, const aura::CardSlot&);
+
 /* The gallery, the places furthest from the middle first: a card nearer the
  * middle stands over the edge of the one beyond it. */
-void draw_gallery(const Stage& stage, const Picture& picture) {
+void draw_gallery(const Stage& stage, const Picture& picture, CardPainter card) {
   const float middle = static_cast<float>(stage.width) * 0.5f;
   int order[aura::kGallerySlots];
   for (int i = 0; i < picture.slot_count; ++i) {
@@ -259,7 +312,7 @@ void draw_gallery(const Stage& stage, const Picture& picture) {
     }
     order[at] = i;
   }
-  for (int i = 0; i < picture.slot_count; ++i) draw_card(stage, picture, picture.slots[order[i]]);
+  for (int i = 0; i < picture.slot_count; ++i) card(stage, picture, picture.slots[order[i]]);
 }
 
 /* One frame, back to front: the ground, the scene or the gallery of them,
@@ -270,7 +323,7 @@ void draw(const Stage& stage, const Picture& picture) {
   const bool film =
       picture.screen == aura::Navigator::kScene && aura::scene_info(picture.scene).is_picture;
   const bool reflections = picture.quality == aura::Quality::kFull;
-  clear_to(film ? 0x030304u : stage.background);
+  clear_to(film ? aura::kFilmSurround : stage.background);
   if (!film && picture.screen != aura::Navigator::kWelcome) stage.backdrop->draw();
   if (picture.screen == aura::Navigator::kScene) {
     if (picture.scene == aura::kSceneSpectrum) {
@@ -281,9 +334,63 @@ void draw(const Stage& stage, const Picture& picture) {
       stage.waterfall->draw(picture.water->frame(), picture.quality);
     }
   } else if (picture.screen == aura::Navigator::kList) {
-    draw_gallery(stage, picture);
+    draw_gallery(stage, picture, &draw_card);
   }
   stage.display->draw(stage.width, stage.height);
+}
+
+#if AURA_CPU_FRAMES
+/* The same frame on the CPU's canvas. A film paints the whole of it. */
+void paint(const Stage& stage, const Picture& picture) {
+  const aura::Canvas& canvas = stage.cpu->canvas();
+  const bool in_scene = picture.screen == aura::Navigator::kScene;
+  if (in_scene && picture.scene == aura::kSceneFireplace) {
+    stage.fireplace->paint(canvas, *picture.fire, picture.quality);
+  } else if (in_scene && picture.scene == aura::kSceneWaterfall) {
+    stage.waterfall->paint(canvas, picture.water->frame(), picture.quality);
+  } else if (picture.screen == aura::Navigator::kWelcome) {
+    aura::clear(canvas, stage.background);
+  } else {
+    stage.cpu->lay_ground();
+  }
+  if (in_scene && picture.scene == aura::kSceneSpectrum) {
+    stage.spectrum->paint(canvas, *picture.bars, picture.quality == aura::Quality::kFull,
+                          picture.spectrum_colour);
+  } else if (picture.screen == aura::Navigator::kList) {
+    draw_gallery(stage, picture, &paint_card);
+  }
+  stage.display->paint(canvas);
+}
+#endif
+
+bool needs_cpu(const nbt::app::VideoEgl& video) {
+#if AURA_CPU_FRAMES
+  return video.cpu_only();
+#else
+  (void)video;
+  return false;
+#endif
+}
+
+/* Draws a frame, then puts it on screen; the time between is the caller's. */
+void draw_frame(const Stage& stage, const Picture& picture) {
+#if AURA_CPU_FRAMES
+  if (stage.cpu) return paint(stage, picture);
+#endif
+  draw(stage, picture);
+}
+
+void show_frame(const Stage& stage, nbt::app::VideoEgl* video) {
+#if AURA_CPU_FRAMES
+  if (stage.cpu) {
+    /* The display's refusal is the SDK's to log; the next frame tries again. */
+    (void)video->present_pixels(stage.cpu->canvas().pixels, stage.width, stage.height,
+                                stage.cpu->pitch());
+    return;
+  }
+#endif
+  (void)stage;
+  video->swap();
 }
 
 /* A push on the scene's action: the microphone, or the scene's own sound. */
@@ -317,15 +424,20 @@ int main(int argc, char** argv) {
   nbt::app::log_stage("window");
   nbt::app::VideoEgl video;
   const bool user = lifecycle.is_user_mode();
+  bool cpu = false; /* a window, but no OpenGL: the CPU draws */
   if (user) {
     const nbt::app::VideoConfig window = {"Aura", kPanelWidth, kPanelHeight};
     if (!video.init(lifecycle.surface_id(), &window)) {
       nbt::app::log_info("no window: the car will not show it");
       return 1;
     }
-    const GLubyte* renderer = glGetString(GL_RENDERER);
-    nbt::app::log_info("gl: %s", renderer ? reinterpret_cast<const char*>(renderer) : "unknown");
+    cpu = needs_cpu(video);
+    const GLubyte* renderer = cpu ? NULL : glGetString(GL_RENDERER);
+    nbt::app::log_info("gl: %s", cpu        ? "none, the CPU draws"
+                                 : renderer ? reinterpret_cast<const char*>(renderer)
+                                            : "unknown");
   }
+  const bool gl = user && !cpu;
   const int width = user ? video.window_width() : kPanelWidth;
   const int height = user ? video.window_height() : kPanelHeight;
 
@@ -344,14 +456,25 @@ int main(int argc, char** argv) {
   aura::Backdrop backdrop;
   aura::CardGl cards;
   aura::SceneSound sound;
-  if (!display.init(width, height, user) || !ui.init(width, height, theme) ||
-      (user && (!spectrum.init() || !backdrop.init(width, height) || !cards.init(width, height)))) {
+  aura::CpuFrame cpu_frame;
+  if (!display.init(width, height, gl) || !ui.init(width, height, theme) ||
+      (cpu && !cpu_frame.init(width, height)) ||
+      (gl && (!spectrum.init() || !backdrop.init(width, height) || !cards.init(width, height)))) {
     nbt::app::log_info("the screens could not be built (%dx%d)", width, height);
     return 1;
   }
   if (user) sound.init(); /* false without a device: the scenes still run */
-  const Stage stage = {&backdrop, &cards, &spectrum, &fireplace,       &waterfall,
-                       &display,  width,  height,    theme.background, theme.accent};
+  const Stage stage = {&backdrop,
+                       &cards,
+                       &spectrum,
+                       &fireplace,
+                       &waterfall,
+                       &display,
+                       cpu ? &cpu_frame : NULL,
+                       width,
+                       height,
+                       theme.background,
+                       theme.accent};
   aura::Preview spectrum_preview;
   aura::FireplacePreview fire_preview;
   aura::FilmPreview water_preview(aura::kWaterfallFilm);
@@ -361,8 +484,13 @@ int main(int argc, char** argv) {
   aura::Navigator nav;
   aura::FilmLoad fire_load = {&fireplace.film(), aura::kSceneFireplace, "fireplace", false};
   aura::FilmLoad water_load = {&waterfall.film(), aura::kSceneWaterfall, "waterfall", false};
-  aura::begin_load(&fire_load, user && fireplace.init(width, height), user, &nav);
-  aura::begin_load(&water_load, user && waterfall.init(width, height), user, &nav);
+  /* The CPU reads the films where they lie: only textures are waited for. */
+  if (!cpu || !fireplace.init_cpu(width)) {
+    aura::begin_load(&fire_load, gl && fireplace.init(width, height), user, &nav);
+  }
+  if (!cpu || !waterfall.init_cpu(width)) {
+    aura::begin_load(&water_load, gl && waterfall.init(width, height), user, &nav);
+  }
   aura::ColourPreference preference;
   if (user) preference.load(lifecycle.data_dir(), &nav.colours());
   /* A different evening each start; the logic itself is fixed by its seed. */
@@ -391,8 +519,8 @@ int main(int argc, char** argv) {
   ui.place_cards(slots, slot_count);
   lv_refr_now(NULL);
   if (display.take_frame() && user) {
-    draw(stage, picture);
-    video.swap();
+    draw_frame(stage, picture);
+    show_frame(stage, &video);
   }
   nbt::app::log_info("ready, %dx%d, caps %s", width, height, lifecycle.bridge_caps());
   nbt::app::log_info("theme %s, microphone %s", theme.name, mic_name(source.mic_state()));
@@ -508,9 +636,9 @@ int main(int argc, char** argv) {
       picture.spectrum_colour = state.colour_rgb;
       picture.quality = quality.level();
       picture.slot_count = slot_count;
-      draw(stage, picture);
+      draw_frame(stage, picture);
       const uint64_t drawn = aura::FrameTiming::now_us();
-      video.swap();
+      show_frame(stage, &video);
       const uint64_t shown = aura::FrameTiming::now_us();
       ++fps_shown;
       /* Counted: the frames drawn because something moved. One drawn only
@@ -549,6 +677,7 @@ int main(int argc, char** argv) {
   cards.shutdown();
   backdrop.shutdown();
   display.shutdown();
+  cpu_frame.shutdown();
   lv_deinit();
   video.shutdown();
   lifecycle.close_fds();

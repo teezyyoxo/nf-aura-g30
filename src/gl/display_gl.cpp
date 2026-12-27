@@ -37,6 +37,7 @@ DisplayGl::DisplayGl()
       stride_(0),
       buffer_(NULL),
       scratch_(NULL),
+      spans_(NULL),
       gl_(false),
       frame_(false),
       texture_(0),
@@ -55,10 +56,13 @@ bool DisplayGl::init(int width, int height, bool gl) {
   const size_t size = static_cast<size_t>(stride_) * static_cast<size_t>(height);
   buffer_ = static_cast<uint8_t*>(calloc(1, size));
   scratch_ = gl ? static_cast<uint8_t*>(malloc(size)) : NULL;
-  if (!buffer_ || (gl && !scratch_)) {
+  spans_ = gl ? NULL : static_cast<Span*>(malloc(static_cast<size_t>(height) * sizeof(Span)));
+  if (!buffer_ || (gl ? !scratch_ : !spans_)) {
     nbt::app::log_info("display: no memory for %dx%d", width, height);
     return false;
   }
+  const Span nothing = {0, -1};
+  for (int y = 0; spans_ && y < height; ++y) spans_[y] = nothing;
   lv_display_t* disp = lv_display_create(width, height);
   if (!disp) return false;
   display_ = disp;
@@ -97,6 +101,9 @@ void DisplayGl::flushed(int x1, int y1, int x2, int y2, bool last) {
       }
     }
   }
+  for (int y = y1 < 0 ? 0 : y1; spans_ && y <= y2 && y < height_; ++y) {
+    spans_[y] = visible_span(buffer_ + static_cast<size_t>(y) * stride_, width_);
+  }
   if (last) frame_ = true;
 }
 
@@ -113,6 +120,13 @@ void DisplayGl::draw(int vw, int vh) {
   quad_.draw(texture_, true);
 }
 
+void DisplayGl::paint(const Canvas& canvas) {
+  if (!spans_ || canvas.width != width_ || canvas.height != height_) return;
+  for (int y = 0; y < height_; ++y) {
+    blend_row(canvas, y, buffer_ + static_cast<size_t>(y) * stride_, spans_[y]);
+  }
+}
+
 void DisplayGl::shutdown() {
   if (texture_) {
     GLuint t = texture_;
@@ -126,7 +140,9 @@ void DisplayGl::shutdown() {
   }
   free(buffer_);
   free(scratch_);
+  free(spans_);
   buffer_ = scratch_ = NULL;
+  spans_ = NULL;
 }
 
 }  // namespace aura

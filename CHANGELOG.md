@@ -3,6 +3,16 @@
 
 This fork tracks its own [VERSION](VERSION). The development packages use [`tg-aura`](release/package.args) to keep catalog installations separate.
 
+## 0.2.0 · December 27, 2026
+
+Based on [Aura 0.4.0](https://github.com/avitek-software/nf-aura/tree/2da8fa50cd3645589b6e7b1b594a513a96a57d34) · Dev sequence **2000** · NBT Evo ARMv7
+
+- Integrate the software renderer for original NBT and desktop builds. The ARMv7 Evo build continues to use OpenGL.
+- Keep the G30 gallery and colour-strip hints centered. The Evo graphics path, audio defaults, settings and bridge 1.7 declaration stay the same.
+- Include upstream tests that compare software-rendered scenes with the graphics path. The intermittent return to FM still needs an in-car check.
+
+Use the existing Dev signing key. Hardware validation is pending.
+
 ## 0.1.2 · December 22, 2026
 
 - Centered the scene selection controls below the gallery.

@@ -23,4 +23,16 @@ void WaterGl::draw_preview(const FilmFrame& frame, float x0, float y0, float x1,
   film_.draw_preview(frame, 1.0f, x0, y0, x1, y1, radius, opacity);
 }
 
+bool WaterGl::init_cpu(int width) {
+  return picture_.init(kWaterfallFilm, aura_waterfall_frames, aura_waterfall_frames_end, width);
+}
+
+void WaterGl::paint(const Canvas& canvas, const FilmFrame& frame, Quality::Level quality) {
+  picture_.paint(canvas, frame, 1.0f, quality == Quality::kFull, kFilmSurround);
+}
+
+void WaterGl::paint_card(const Canvas& canvas, const CardPlace& card, const FilmFrame& frame) {
+  picture_.paint_card(canvas, card, frame, 1.0f);
+}
+
 }  // namespace aura

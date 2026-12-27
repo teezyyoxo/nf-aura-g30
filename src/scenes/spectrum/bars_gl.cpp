@@ -91,6 +91,22 @@ void BarsGl::draw_row(const float* heights, const float* peaks, const BarLayout&
   glDisableVertexAttribArray(static_cast<GLuint>(a_colour_));
 }
 
+void BarsGl::paint(const Canvas& canvas, const Bars& bars, bool reflections, uint32_t colour) {
+  paint_row(canvas, bars.heights(), bars.peaks(), scene_layout(), reflections, colour);
+}
+
+void BarsGl::paint_row(const Canvas& canvas, const float* heights, const float* peaks,
+                       const BarLayout& layout, bool reflections, uint32_t colour) {
+  if (layout.count <= 0 || layout.count > kBands) return;
+  const BarGeometry g = build_bars(heights, peaks, layout, reflections, vertices_, colour);
+  for (size_t i = 0; i < g.opaque + g.reflection; i += kVerticesPerQuad) {
+    /* A quad's first vertex is its lower left, its fifth the upper right. */
+    const BarVertex &low = vertices_[i], &high = vertices_[i + 4];
+    const Shade foot = {low.r, low.g, low.b, low.a}, top = {high.r, high.g, high.b, high.a};
+    fill_gradient(canvas, low.x, low.y, high.x, high.y, foot, top);
+  }
+}
+
 void BarsGl::shutdown() {
   if (vbo_) {
     GLuint b = vbo_;

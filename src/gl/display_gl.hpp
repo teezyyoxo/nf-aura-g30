@@ -3,7 +3,8 @@
  * example: LVGL draws in software into a full-panel 32-bit buffer with alpha
  * (direct mode: only what changed is redrawn), the changed areas go to a
  * texture, and the texture is blended as one quad over what the scene drew.
- * Without a window (the health check) only the buffer is drawn. */
+ * Without OpenGL (the health check, a head unit whose CPU draws) only the
+ * buffer is drawn, and paint() blends it onto a canvas. */
 #ifndef AURA_GL_DISPLAY_GL_HPP
 #define AURA_GL_DISPLAY_GL_HPP
 
@@ -11,6 +12,7 @@
 #include <stdint.h>
 
 #include "gl/textured_quad.hpp"
+#include "look/canvas.hpp"
 
 namespace aura {
 
@@ -26,6 +28,9 @@ class DisplayGl {
   /* Blends the texture over the viewport `vw` x `vh`; blending is off again
    * afterwards. */
   void draw(int vw, int vh);
+  /* Blends the panels over `canvas`, of the display's own size; only without
+   * `gl`. */
+  void paint(const Canvas& canvas);
   /* Before lv_deinit(). */
   void shutdown();
 
@@ -39,6 +44,7 @@ class DisplayGl {
   int width_, height_, stride_;
   uint8_t* buffer_;
   uint8_t* scratch_;
+  Span* spans_; /* without gl: what shows of each row, so the rest is not read */
   bool gl_, frame_;
   TexturedQuad quad_;
   unsigned texture_;

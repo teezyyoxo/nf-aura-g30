@@ -5,17 +5,11 @@
 
 #include "core/colour.hpp"
 #include "gl/shader.hpp"
+#include "look/card_picture.hpp"
 #include "nbt/app/log.hpp"
 
 namespace aura {
 namespace {
-
-/* The chosen card's light reaches this far beyond its edge, in pixels: the
- * quad is the card and this much round it. */
-const float kGlowReach = 28.0f;
-/* A corner's radius as a share of the card's height: 16 px on the 304 px
- * chosen card. */
-const float kRadiusShare = 16.0f / 304.0f;
 
 const GLfloat kCorners[] = {0, 0, 1, 0, 0, 1, 1, 1};
 
@@ -59,10 +53,6 @@ void set_rgb(GLint location, uint32_t colour, float alpha, bool with_alpha) {
 }
 
 }  // namespace
-
-float card_radius(float height) {
-  return height > 0.0f ? height * kRadiusShare : 0.0f;
-}
 
 CardGl::CardGl()
     : program_(0),
@@ -125,7 +115,7 @@ void CardGl::paint(const CardPlace& card, uint32_t fill, float fill_alpha, bool 
   if (!program_ || !vbo_ || !(card.opacity > 0.0f) || !(card.w > 0.0f) || !(card.h > 0.0f)) return;
   const float w = static_cast<float>(width_), h = static_cast<float>(height_);
   /* The quad: the card and the light's reach round it. */
-  const float ext_x = card.w * 0.5f + kGlowReach, ext_y = card.h * 0.5f + kGlowReach;
+  const float ext_x = card.w * 0.5f + kCardGlowReach, ext_y = card.h * 0.5f + kCardGlowReach;
   glUseProgram(program_);
   glBindBuffer(GL_ARRAY_BUFFER, vbo_);
   glEnableVertexAttribArray(static_cast<GLuint>(corner_));
@@ -135,7 +125,7 @@ void CardGl::paint(const CardPlace& card, uint32_t fill, float fill_alpha, bool 
   glUniform2f(ext_, ext_x, ext_y);
   glUniform2f(half_size_, card.w * 0.5f, card.h * 0.5f);
   glUniform1f(radius_, card_radius(card.h));
-  glUniform1f(reach_, kGlowReach);
+  glUniform1f(reach_, kCardGlowReach);
   glUniform4f(look_, framed ? card.veil : 0.0f, framed ? 1.0f : 0.0f, card.chosen, card.opacity);
   set_rgb(fill_, fill, fill_alpha, true);
   set_rgb(accent_, accent, 1.0f, false);

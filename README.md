@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="docs/status.svg" alt="Preview 0.1.2 · NBT Evo · Bridge 1.7 · MPL-2.0" width="491" /></a>
+  <a href="CHANGELOG.md"><img src="docs/status.svg" alt="Preview 0.2.0 · NBT Evo · Bridge 1.7 · MPL-2.0" width="491" /></a>
 </p>
 
 <p align="center">
@@ -15,13 +15,20 @@
 <p align="center">
   <a href="#pick-a-scene">Pick a scene</a> &nbsp;·&nbsp;
   <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
+  <a href="#update-to-020">Update</a> &nbsp;·&nbsp;
   <a href="#build">Build</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
 > [!IMPORTANT]
-> **Developer preview.** This fork uses [`tg-aura`](release/package.args) and appears as **Aura Dev**. No signed build has been published. Modifying the head unit can disable it and require professional recovery. Read the [disclaimer](DISCLAIMER.md) before testing. Use the controls only while parked.
+> **Developer preview.** This fork uses [`tg-aura`](release/package.args) and appears as **Aura Dev**. Modifying the head unit can disable it and require professional recovery. Read the [disclaimer](DISCLAIMER.md) before testing. Use the controls only while parked.
+
+## Update to 0.2.0
+
+This **ARMv7 NBT Evo** build keeps OpenGL and the centered G30 controls. The new software renderer in the source targets the original x86 NBT beta and desktop simulations with a newer SDK. On Evo, expect the same three scenes and controls as 0.1.2.
+
+Use the existing developer key to sign sequence **2000**. In NBT Manager, import `tg-aura-0.2.0.nbt` and update **Aura Dev**. Keep the catalog app separate. [Read the changes](CHANGELOG.md).
 
 ## Pick a scene
 
@@ -63,7 +70,7 @@ make host test
 ./build/nbt-aura-host
 ```
 
-For the head unit, run `make -C ../sdk toolchain` once, then `make module`. Signing is a separate step. See the [original build and usage notes](https://github.com/avitek-software/nf-aura/blob/2aca6f0f2570025c2bdeed40ac96a1f515fc1b1f/README.md) for additional dependencies and background.
+For the head unit, run `make -C ../sdk toolchain` once, then `make module`. For local signing, check out [Manager 0.57.1](https://github.com/NBTFoundry/manager/tree/v0.57.1) in `../manager` and run `make package APP_KEY=/path/to/your-private-key.pem`. Keep private keys outside the repository. The offline kit uses an encrypted `.nbtkey` backup instead. See the [original build and usage notes](https://github.com/avitek-software/nf-aura/blob/2da8fa50cd3645589b6e7b1b594a513a96a57d34/README.md) for additional dependencies and background.
 
 ## Roadmap
 
@@ -73,7 +80,7 @@ For the head unit, run `make -C ../sdk toolchain` once, then `make module`. Sign
 
 ## Credits
 
-This independent [NBT Manager](https://github.com/NBTFoundry/manager) fork starts from [avitek-software/nf-aura](https://github.com/avitek-software/nf-aura/tree/2aca6f0f2570025c2bdeed40ac96a1f515fc1b1f) · [MPL-2.0](LICENSE). Fireplace adapts Larvis’s *Kaminfeuer* under [CC BY-SA 4.0](legal/fireplace.txt). [Waterfall footage](legal/waterfall.txt) is MPL-2.0. Both sounds are CC0 recordings by Joseph Sardin, BigSoundBank. See [all notices](legal/NOTICE.txt).
+This independent [NBT Manager](https://github.com/NBTFoundry/manager) fork incorporates [avitek-software/nf-aura](https://github.com/avitek-software/nf-aura/tree/2da8fa50cd3645589b6e7b1b594a513a96a57d34) at 0.4.0 · [MPL-2.0](LICENSE). Fireplace adapts Larvis’s *Kaminfeuer* under [CC BY-SA 4.0](legal/fireplace.txt). [Waterfall footage](legal/waterfall.txt) is MPL-2.0. Both sounds are CC0 recordings by Joseph Sardin, BigSoundBank. See [all notices](legal/NOTICE.txt).
 
 ---
 

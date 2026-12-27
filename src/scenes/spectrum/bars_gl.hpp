@@ -4,6 +4,7 @@
 #ifndef AURA_SCENES_SPECTRUM_BARS_GL_HPP
 #define AURA_SCENES_SPECTRUM_BARS_GL_HPP
 
+#include "look/canvas.hpp"
 #include "scenes/spectrum/bars_geometry.hpp"
 
 namespace aura {
@@ -19,6 +20,11 @@ class BarsGl {
   /* A row of bars anywhere in the window: a card's preview. */
   void draw_row(const float* heights, const float* peaks, const BarLayout& layout, bool reflections,
                 uint32_t colour);
+  /* The same two pictures on a canvas, where the CPU draws: no context, and
+   * init() not called. */
+  void paint(const Canvas& canvas, const Bars& bars, bool reflections, uint32_t colour);
+  void paint_row(const Canvas& canvas, const float* heights, const float* peaks,
+                 const BarLayout& layout, bool reflections, uint32_t colour);
   void shutdown();
 
  private:

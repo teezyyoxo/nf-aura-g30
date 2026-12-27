@@ -3,7 +3,8 @@
  * ground under a scene that has no picture of its own, and over every card
  * its frame: the shade its name stands on, the veil that darkens a card not
  * chosen, a fine edge, and round the chosen card a line and a soft light in
- * the accent colour. One quad and no texture for each. */
+ * the accent colour. One quad and no texture for each. look/card_picture is
+ * the same picture drawn by the CPU: the two change together. */
 #ifndef AURA_GL_CARD_GL_HPP
 #define AURA_GL_CARD_GL_HPP
 
@@ -37,10 +38,6 @@ class CardGl {
   int corner_, box_, ext_, half_size_, look_, fill_, accent_, radius_, reach_;
   int width_, height_;
 };
-
-/* The radius of a card's corners, for a card `height` pixels high: the same
- * share of every card, so a small card is the large one in small. */
-float card_radius(float height);
 
 }  // namespace aura
 

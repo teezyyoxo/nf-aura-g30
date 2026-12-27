@@ -52,6 +52,12 @@ class Knob:
         self.send()
 
 
+def sdk_has_cpu_frames():
+    """Whether the SDK the app was built with can show a window without OpenGL."""
+    header = SDK_DIR / "include/nbt/app/video.hpp"
+    return header.exists() and "NBT_VIDEO_CPU_FRAMES" in header.read_text()
+
+
 def package_settings():
     """The settings release/package.args declares: key -> (default, choices)."""
     lines = (ROOT / "release/package.args").read_text().splitlines()
@@ -63,10 +69,11 @@ def package_settings():
     return found
 
 
-def xvfb():
+def xvfb(framebuffer_dir):
     r, w = os.pipe()
     proc = subprocess.Popen(
-        ["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x480x24", "-nolisten", "tcp"],
+        ["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x480x24", "-nolisten", "tcp",
+         "-fbdir", str(framebuffer_dir)],
         pass_fds=(w,), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     os.close(w)
     number = b""
@@ -78,6 +85,33 @@ def xvfb():
         number += chunk
     os.close(r)
     return proc, ":" + number.decode().strip()
+
+
+class Screen:
+    """What the X server shows now, from its framebuffer file (XWD: a header
+    of big-endian words, a colour table, then rows of B, G, R and a byte)."""
+
+    def __init__(self, framebuffer_dir):
+        data = (Path(framebuffer_dir) / "Xvfb_screen0").read_bytes()
+        header = struct.unpack(">25I", data[:100])
+        assert (header[4], header[5], header[11]) == (1280, 480, 32), header
+        self.pitch, start = header[12], header[0] + header[19] * 12
+        self.pixels = data[start:start + self.pitch * 480]
+
+    def part(self, x0, y0, x1, y1):
+        """The B, G and R bytes of a rectangle."""
+        rows = (self.pixels[y * self.pitch + x0 * 4:y * self.pitch + x1 * 4] for y in range(y0, y1))
+        data = bytearray(b"".join(rows))
+        del data[3::4]
+        return data
+
+    def furthest(self, other, *box):
+        """The largest difference of a channel in a rectangle, of 255."""
+        return max(abs(a - b) for a, b in zip(self.part(*box), other.part(*box)))
+
+    def mean(self):
+        data = self.part(0, 0, 1280, 480)
+        return [sum(data[i::3]) / (1280 * 480) for i in range(3)]
 
 
 class App:
@@ -162,7 +196,7 @@ class CheckLaunchTest(unittest.TestCase):
 class UserLaunchTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="nbt-aura-"))
-        self.x, self.display = xvfb()
+        self.x, self.display = xvfb(self.tmp)
         self.controller_app, self.controller = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
 
     def tearDown(self):
@@ -172,7 +206,7 @@ class UserLaunchTest(unittest.TestCase):
         self.x.wait(timeout=5)
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def start(self, theme=None, caps="show,controller", settings_file=None, **settings):
+    def start(self, theme=None, caps="show,controller", settings_file=None, extra=None, **settings):
         env = {
             "NBT_LAUNCH": "user", "DISPLAY": self.display, "LIBGL_ALWAYS_SOFTWARE": "1",
             "NBT_NO_AUDIO": "1", "NBT_DATA_DIR": str(self.tmp),
@@ -184,6 +218,7 @@ class UserLaunchTest(unittest.TestCase):
         env.update({"NBT_SETTING_" + k.upper(): v for k, v in settings.items()})
         if theme:
             env["NBT_THEME"] = theme
+        env.update(extra or {})
         app = App(env, pass_fds=(self.controller_app.fileno(),))
         self.addCleanup(lambda: app.proc.poll() is None and app.proc.kill())
         app.wait(rf"ready, 1280x480, caps {caps}")
@@ -421,6 +456,76 @@ class UserLaunchTest(unittest.TestCase):
                 self.assertEqual((moved, shown), (loops, loops), f"show_fps={show_fps}")  # a frame each loop
                 self.assertLessEqual(loops, 32)  # 33 ms a loop: thirty or so, never a busy loop
             self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(sdk_has_cpu_frames(), "this SDK shows no window without OpenGL")
+    def test_without_opengl_the_cpu_draws_the_gallery_and_every_scene(self):
+        """The original NBT, whose GPU compiles no shader: the SDK's desktop
+        stand-in has no GL context, and logs a sum of each frame's pixels."""
+        def moving_frames():
+            app.drain()
+            return {app.wait(r"video: cpu frame \d+ 1280x480 sum ").split()[-1] for _ in range(8)}
+
+        app = self.start(extra={"NBT_VIDEO_CPU": "1", "NBT_VIDEO_CPU_LOG": "1"})
+        self.assertTrue(any("gl: none, the CPU draws" in line for line in app.seen), app.seen)
+        knob = Knob(self.controller)
+        knob.turn(1)
+        app.wait(r"screen: list", timeout=3)
+        for scene in ("Spectrum", "Fireplace", "Waterfall"):
+            self.assertGreater(len(moving_frames()), 4, f"{scene}'s card")  # the chosen card plays
+            knob.tap(PUSH)
+            app.wait(rf"screen: scene {scene}", timeout=3)
+            self.assertGreater(len(moving_frames()), 4, scene)
+            knob.tap(BACK)
+            app.wait(r"screen: list", timeout=3)
+            knob.turn(1)
+        self.assertFalse(any("withdrawn" in line for line in app.seen), app.seen[-20:])
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    @unittest.skipUnless(sdk_has_cpu_frames(), "this SDK shows no window without OpenGL")
+    def test_the_cpus_picture_is_the_gpus(self):
+        """Each screen drawn both ways, compared where nothing moves: the
+        words and buttons, the ground, the cards' frames, the films at rest.
+        A film that plays is compared by its mean colour."""
+        knob = Knob(self.controller)  # one for both: its sequence only goes up
+
+        def screens(cpu):
+            seen = {}
+            app = self.start(extra={"NBT_VIDEO_CPU": "1"} if cpu else {})
+            time.sleep(0.5)
+            seen["welcome"] = Screen(self.tmp)
+            knob.send()  # where the knob stands, for an app just started
+            knob.turn(1)
+            app.wait(r"screen: list", timeout=3)
+            if not cpu:
+                app.wait(r"waterfall: frames loaded", timeout=8)  # the last to load
+            time.sleep(1.0)  # the row is at rest
+            seen["list"] = Screen(self.tmp)
+            for scene in ("Spectrum", "Fireplace", "Waterfall"):
+                knob.tap(PUSH)
+                app.wait(rf"screen: scene {scene}", timeout=3)
+                time.sleep(1.0)
+                seen[scene] = Screen(self.tmp)
+                knob.tap(BACK)
+                app.wait(r"screen: list", timeout=3)
+                knob.turn(1)
+            self.assertEqual(app.stop(), 0, app.seen[-20:])
+            return seen
+
+        gpu, cpu = screens(cpu=False), screens(cpu=True)
+        self.assertGreater(max(gpu["welcome"].part(0, 0, 1280, 480)), 200)  # its words are there
+        still = {
+            "welcome": [(0, 0, 1280, 480)],
+            # All but the middle of the chosen card, where its bars play.
+            "list": [(0, 0, 1280, 90), (0, 90, 480, 480), (800, 90, 1280, 480), (480, 290, 800, 480)],
+            # Above the tallest bar, and beside the row of them.
+            "Spectrum": [(0, 0, 1280, 76), (0, 76, 60, 480), (1220, 76, 1280, 480)],
+        }
+        for screen, boxes in still.items():
+            for box in boxes:
+                self.assertLessEqual(gpu[screen].furthest(cpu[screen], *box), 4, f"{screen} {box}")
+        for film in ("Fireplace", "Waterfall"):
+            for a, b in zip(gpu[film].mean(), cpu[film].mean()):
+                self.assertLess(abs(a - b), 8, film)
 
     def test_a_frame_rate_chosen_while_running_takes_effect(self):
         """NBT Manager rewrites the settings while the app runs."""

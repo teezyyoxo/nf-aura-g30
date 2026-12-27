@@ -14,6 +14,9 @@ enum {
   kFilmMeshFloats = 36 /* 12 corners of x, y and the stored column */
 };
 
+/* What a film stands on where its shape leaves some of the window. */
+const uint32_t kFilmSurround = 0x030304;
+
 struct FilmFormat {
   int width, height; /* the picture as shown, in the film's own pixels */
   /* A film with dark sides stores the `margin` columns at either side as
